@@ -1,74 +1,103 @@
-# MagTag Weather Station: Offline PM2.5 and BME280 Monitor
+# MagTag Weather Station: offline PM2.5 and BME280 monitor
 
-A standalone **CircuitPython weather station for the Adafruit MagTag**. Monitor
-PM2.5 air quality, temperature, humidity, and pressure on its 296 × 128 e-paper
-display. Runs without a computer, Wi-Fi, or cloud account when powered separately.
+A standalone **CircuitPython weather station for the Adafruit MagTag**. It shows
+fine-dust air quality (PM2.5), temperature, humidity and air pressure on the MagTag's
+296 × 128 e-paper display, and keeps seven days of history.
 
-## Features
+It works offline. It needs no computer, Wi-Fi, cloud account or passwords once it has its own power.
 
-- **Instrument dashboard:** large bitmap-font temperature and PM2.5 readings,
-  two twelve-hour trends, humidity, dew point, pressure, estimated AQI, sensor
-  reading ages, and power status on one screen; voltage on Measurements.
-- **Battery estimates:** automatic approximate percentage and a
-  conservative discharge-trend runtime estimate for the 2200 mAh ICR 18650.
-  See [battery operation and limitations](docs/battery.md) for source-detection limitations.
-- **Seven-day history:** one-minute readings, six graph ranges from 1 hour to
-  1 week, visible data gaps, and peak-preserving plots.
-- **Weather measurements:** Fahrenheit/Celsius, dew point, five-minute PM2.5
-  average, three-hour pressure change, and a Zambretti pressure outlook.
-- **Estimated NowCast AQI:** uses completed hours and coverage checks; works with
-  elapsed session hours when calendar time is unavailable.
-- **Persistent storage:** alternating CRC32-checked snapshots, recovery from an
-  incomplete save, saved display preferences, and separate previous-session graphs.
-- **Controls and alerts:** button hints, hold-D home shortcut, setting feedback,
-  and a high-contrast alert banner visible with LEDs off.
-- **Sensor recovery:** independent retries, diagnostics, a watchdog, and
-  background save steps that keep servicing controls.
-- **Crash recovery:** guarded startup/runtime, a bounded last-crash report, and
-  recovery from a persistently busy or failing display.
+<a href="display-preview.png"><img src="display-preview.png" width="420" alt="Twelve preview screens in two columns: the home screen with large temperature and PM2.5 numbers, graphs, measurements, device status, a previous session, and an alert"></a>
 
-[View the twelve-screen UI preview](display-preview.png).
-It uses synthetic readings, the supplied numeric font pixels, and an approximation
-of the built-in terminal font.
+*Preview of the screens, made on a computer with invented readings. It is not a photo, and the small text is only close to the real font. Select it to see it full size.*
 
-## Hardware and installation
+> [!NOTE]
+> The air quality index (AQI), forecast and battery figures are estimates. They are not official air quality alerts or medical warnings, and nothing here protects a battery from running too low.
 
-- Adafruit MagTag with a battery or another independent power source.
-- BME280 temperature, humidity, and pressure sensor on I²C.
-- PM2.5 sensor supported by `adafruit_pm25.i2c`.
-- **Tested firmware: CircuitPython 7.1.1.** Compiled libraries must match the
-  firmware generation.
+## What you need
 
-1. Install CircuitPython on the MagTag. For an existing working 7.1.1 setup,
-   keep its compatible `lib/` directory.
-2. Install `adafruit_magtag`, `adafruit_bme280`, `adafruit_pm25`,
-   `adafruit_display_text`, `adafruit_bitmap_font`, and their dependencies from the matching
-   [Adafruit library bundle](https://github.com/adafruit/Adafruit_CircuitPython_Bundle).
-   Firmware-compatible compiled libraries are not vendored here.
-3. Copy `code.py`, `boot.py`, every `weather_*.py` file, and `fonts/` to `CIRCUITPY`.
-   On an existing installation, hold **D during reset** first to enter editing mode.
-4. Set your elevation and calibration in [weather_config.py](weather_config.py).
-   Reset with D released to start normal device logging.
+- **Adafruit MagTag**
+- **BME280** sensor for temperature, humidity and pressure, with an I²C connection
+- **PM2.5 sensor** that works with `adafruit_pm25.i2c`
+- **Power:** a battery or another independent supply. The battery estimate is set up for a 2200 mAh, 3.7 V ICR 18650 cell
+- **CircuitPython 7.1.1,** the tested version
 
-In normal mode, CircuitPython owns filesystem writes; the computer sees a
-read-only drive. Hold D during reset to edit over USB. LEDs default off.
+## Wiring
+
+Both sensors share the MagTag's I²C bus, which is on its STEMMA QT connector. Connect them with the power off.
+
+| MagTag STEMMA QT | Both sensors |
+| --- | --- |
+| **GND** | GND |
+| **3.3 V** | Power input |
+| **SDA** | SDA |
+| **SCL** | SCL |
+
+Check that your PM2.5 board accepts 3.3 V before you connect it. The BME280 can use address `0x77` or `0x76`; the program tries both.
+
+For batteries and chargers, read [battery operation and limitations](docs/battery.md) first.
+
+## Installation
+
+1. Install CircuitPython on the MagTag. If you already have a working 7.1.1 setup, keep its `lib/` folder.
+2. From the matching [Adafruit library bundle](https://github.com/adafruit/Adafruit_CircuitPython_Bundle), copy these into `lib/`, with everything they depend on: `adafruit_magtag`, `adafruit_bme280`, `adafruit_pm25`, `adafruit_display_text` and `adafruit_bitmap_font`. Compiled libraries must match your CircuitPython version. They are not included here.
+3. Set your elevation in [weather_config.py](weather_config.py). The supplied `ELEVATION_M`, 1609 m, is for the original site, and a wrong value makes the pressure reading wrong. You can set sensor calibration there too.
+4. Copy `code.py`, `boot.py`, every `weather_*.py` file and the `fonts/` folder to the `CIRCUITPY` drive.
+5. Eject the drive safely, then press reset without holding any button. The station starts logging.
+
+**To change files later, hold D while you press reset.** In normal use the MagTag saves its own data, so your computer sees a read-only drive.
+
+The [deployment helper](docs/operation.md#deployment-helper) can back up the board, copy the files and verify them for you.
 
 ## Buttons
 
-| Button | Action |
+| Button | Tap | Hold for 1.2 seconds |
+| --- | --- | --- |
+| **A** | Open graphs, or next measurement | |
+| **B** | Open graphs, or next time range | |
+| **C** | LED brightness (off to start with) | Switch °F and °C |
+| **D** | Next page | Home |
+
+## If something goes wrong
+
+| What you see | What to do |
 | --- | --- |
-| A | Open graphs / next metric |
-| B | Open graphs / next time range |
-| C | LED brightness; hold 1.2 seconds for °F/°C |
-| D | Next page; hold 1.2 seconds for Home |
+| **The drive is read-only** | Hold D while you press reset |
+| **`SETTINGS ERROR`** | Fix the listed values in `weather_config.py`, in editing mode |
+| **`--` instead of a reading** | Check that sensor's cable. The station tries again every 30 seconds, and the Diagnostics page counts the errors |
+| **AQI shows `WAIT`** | Wait. It needs two usable hours out of the last three completed hours |
+| **AQI shows `OFF`** | The PM2.5 sensor has no current reading. Check its cable |
+| **It keeps restarting** | Open `last-crash.txt` on the drive. It holds the last error |
+| **Old readings moved to "Previous session"** | This is normal after a reset, because the clock restarts too |
+
+## What it does
+
+- **Home screen:** large temperature and PM2.5 numbers, two twelve-hour trends, humidity,
+  dew point, pressure, estimated AQI, the age of each sensor's reading, and power status.
+  Voltage is on the Measurements page.
+- **Seven-day history:** a reading every minute, and six graph ranges from 1 hour to 1 week.
+  Missing data stays visible as gaps, and short peaks are kept.
+- **Weather figures:** five-minute PM2.5 average, three-hour pressure change, and a
+  simple pressure forecast (the Zambretti method).
+- **Estimated NowCast AQI:** uses completed hours and checks that enough readings exist.
+  It works without a set clock.
+- **Battery estimate:** an approximate percentage and a cautious guess at the time left.
+- **Alerts:** a high-contrast banner that you can see with the LEDs off.
+- **Safe storage:** two alternating save files with CRC32 checks, so an interrupted save
+  doesn't lose the previous one. Display preferences are saved too.
+- **Recovery:** each sensor retries by itself, a watchdog restarts a stuck program, a crash
+  leaves a short report, and a display that stays busy or keeps failing triggers a restart.
+
+[Operation and deployment](docs/operation.md) explains the settings, display codes and alert levels.
 
 ## Validation and development
 
-**444 desktop tests passed for v4.2.1.** Previous hardware validation included
-63 on-board calculation checks. A 21-day software
-replay checks outages, buffer wrap, alerts, and restart recovery. An on-board test
-saved and restored all 10,080 samples; the longest save step measured 0.732 seconds.
-See [validation notes](docs/validation.md) for scope and limits.
+**444 desktop tests passed for v4.2.2.** Earlier hardware checks included 63 on-board
+calculation checks. A 21-day software replay covers outages, buffer wrap, alerts and
+restart recovery. An on-board test saved and restored all 10,080 samples; the longest
+save step measured 0.732 seconds.
+
+Battery life, unplugged use and sensor accuracy have not been measured. See the
+[validation notes](docs/validation.md) for scope and limits.
 
 ```sh
 python -m pip install -r requirements-dev.txt
@@ -76,10 +105,11 @@ python tools/validate.py
 python tools/replay_weather.py --days 21 --output replay-results.json
 ```
 
-Use Python 3.10+ for desktop tools. Device source retains Python 3.7 syntax.
+Use Python 3.10+ for the desktop tools. Device source keeps to Python 3.7 syntax.
 
-[Operation and deployment](docs/operation.md) · [Changelog](CHANGELOG.md) ·
-[MIT license](LICENSE)
+See the [changelog](CHANGELOG.md) for what changed in each version.
 
-The unmodified League Spartan bitmap fonts retain their separate
+## License
+
+[MIT license](LICENSE). The unmodified League Spartan bitmap fonts keep their separate
 [SIL Open Font License](fonts/leaguespartan.license).
